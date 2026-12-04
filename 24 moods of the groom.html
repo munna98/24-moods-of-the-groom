@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Every mood of the groom</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Chilanka&family=Fraunces:opsz,wght@9..144,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --felt:#f1e3cf; --ink:#3b1218; --muted:#7a4a4f; --gold:#b8862b;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--felt:#2a0f15; --ink:#f6e7d2; --muted:#d3a9a0; --gold:#e0b25a;}
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--felt);color:var(--ink);font-family:"Fraunces",Georgia,serif;min-height:100vh;overflow-x:hidden}
+.hand{font-family:"Caveat","Chilanka","Bradley Hand",cursive}
+
+#boot{position:fixed;inset:0;z-index:50;background:#111;color:#fff;display:grid;place-content:center;gap:14px;text-align:center;padding:24px}
+#boot p{margin:0;font-size:1.15rem}
+#bar{width:min(72vw,300px);height:8px;border-radius:8px;background:#333;overflow:hidden;margin:auto}
+#bar i{display:block;height:100%;width:0;background:#fff}
+#flash{position:fixed;inset:0;z-index:60;background:#fff;opacity:0;pointer-events:none}
+#flash.go{animation:flash .55s ease-out}
+@keyframes flash{to{opacity:0}from{opacity:1}}
+
+header{text-align:center;padding:26px 20px 4px}
+h1{font-size:clamp(1.6rem,7vw,2.3rem);line-height:1.1;margin:0 0 4px}
+header p{margin:0;font-size:1.5rem;color:var(--muted)}
+
+/* the deck */
+#deck{position:relative;width:min(78vw,320px);aspect-ratio:3/4;margin:24px auto 10px;touch-action:none}
+.card{position:absolute;inset:0;background:#fffdf8;padding:5% 5% 0;box-shadow:0 10px 24px rgba(0,0,0,.3);
+  transform:translateY(calc(var(--k)*9px)) scale(calc(1 - var(--k)*.04)) rotate(var(--r));transition:transform .35s;user-select:none;-webkit-user-select:none}
+.card.top{cursor:grab;touch-action:none}
+.card img{display:block;width:100%;height:80%;object-fit:cover;object-position:center 20%;pointer-events:none;background:#ccc}
+.card b{height:20%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(.95rem,4vw,1.18rem);line-height:1.25;padding:0 4px;color:#3b1218}
+.card.fly{transition:transform .5s ease-in,opacity .5s}
+#count{text-align:center;font-size:1.3rem;color:var(--muted);min-height:1.5em}
+
+/* finale */
+#end{display:none;text-align:center;padding:16px 20px 60px}
+#end.show{display:block}
+#film{width:min(78vw,320px);aspect-ratio:3/4;object-fit:cover;object-position:center 20%;border:8px solid #fffdf8;box-shadow:0 10px 24px rgba(0,0,0,.3);transform:rotate(-2deg)}
+#end h2{font-size:clamp(2rem,10vw,3.2rem);margin:22px 0 6px;color:var(--gold);animation:rise 1s both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+#end .names{font-size:2rem;margin:4px 0}
+#end p{margin:4px 0;font-size:1.1rem}
+#sheet{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;max-width:420px;margin:26px auto 0}
+#sheet img{width:100%;aspect-ratio:1;object-fit:cover;object-position:center 20%;display:block}
+#muteBtn{position:fixed;top:max(14px,env(safe-area-inset-top,14px));right:14px;z-index:40;
+  border:1px solid rgba(122,74,79,.35);background:rgba(255,253,248,.88);color:#3b1218;
+  font-family:inherit;font-size:.85rem;padding:7px 12px;border-radius:999px;cursor:pointer;
+  box-shadow:0 4px 12px rgba(0,0,0,.15);display:none;align-items:center;gap:6px}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) #muteBtn{background:rgba(42,15,21,.88);color:#f6e7d2;border-color:rgba(224,178,90,.35)}
+}
+#bgm{position:fixed;bottom:0;right:0;width:1px;height:1px;opacity:.01;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.card,.card.fly{transition:none}#end h2{animation:none}}
+</style>
+</head>
+<body>
+
+<div id="boot"><p id="bootTxt">Loading bachelor life…</p><div id="bar"><i></i></div><p id="pct">0%</p></div>
+<div id="flash"></div>
+<button id="muteBtn" type="button" aria-label="Toggle background sound">🔇 Tap for sound</button>
+<video id="bgm" src="music-video.mp4" loop playsinline preload="auto" aria-hidden="true"></video>
+
+<div id="game" hidden>
+  <header>
+    <h1>Every mood of the groom</h1>
+    <p class="hand">swipe or tap the cards</p>
+  </header>
+  <div id="deck"></div>
+  <div id="count" class="hand"></div>
+</div>
+
+<section id="end">
+  <img id="film" alt="">
+  <h2>Chapter 2 starts today</h2>
+  <p class="hand names" id="names"></p>
+  <p id="when"></p>
+  <div id="sheet"></div>
+</section>
+
+<script>
+/* ---- edit these ---- */
+const CONFIG = { groom:"Monoos", bride:"Jenna", when:"Thank you for celebrating with us today", audio:"music-video.mp4" };
+const CARDS = [
+  { img:"images/1%20(12).jpg", mood:"കേട്ടതായി അഭിനയിക്കുമ്പോൾ" },
+  { img:"images/1%20(1).jpg",  mood:"‘ബിരിയാണി’ എന്ന് കേട്ടപ്പോൾ" },
+  { img:"images/1%20(2).jpg",  mood:"ബില്ല് കൊടുക്കണം എന്ന് കേട്ടപ്പോൾ" },
+  { img:"images/1%20(4).jpg",  mood:"കല്യാണ ബഡ്ജറ്റ് കണ്ടപ്പോൾ" },
+  { img:"images/1%20(5).jpg",  mood:"അമ്മ: ‘ഒന്ന് ചിരിക്ക് മോനേ’" },
+  { img:"images/1%20(13).jpg", mood:"ഫോട്ടോഗ്രാഫർ: ‘ഒരു പോസ് കൂടി!’" },
+  { img:"images/1%20(18).jpg", mood:"ബാച്ചിലർ ലൈഫ് ലാസ്റ്റ് ഡേ!" },
+  { img:"images/1%20(6).jpg",  mood:"അവൾ: ‘നമുക്കൊന്ന് സംസാരിക്കണം’" },
+  { img:"images/1%20(7).jpg",  mood:"ഗസ്റ്റ് ലിസ്റ്റ് വായിച്ചപ്പോൾ" },
+  { img:"images/1%20(11).jpg", mood:"ഡ്രസ്സ് ഫിറ്റിംഗ്, മൂന്നാം മണിക്കൂർ" },
+  { img:"images/1%20(10).jpg", mood:"‘മട്ടൺ തീർന്നു’ എന്ന് കേട്ടപ്പോൾ" },
+  { img:"images/1%20(17).jpg", mood:"കൂട്ടുകാർ: ‘അടുത്തത് നീയാടാ!’" },
+  { img:"images/1%20(14).jpg", mood:"രാത്രി 3 മണിക്ക് ഓവർതിങ്കിംഗ്" },
+  { img:"images/1%20(8).jpg",  mood:"വീക്കെൻഡ് പ്ലാൻ ക്യാൻസൽ!" },
+  { img:"images/1%20(3).jpg",  mood:"കുറച്ച് കൂൾ ആവാൻ നോക്കുമ്പോൾ" },
+  { img:"images/1%20(15).jpg", mood:"സർപ്രൈസ് ആയപോലെ അഭിനയം" },
+  { img:"images/1%20(9).jpg",  mood:"ഇപ്പോഴേ ‘ശരി ഡിയർ’ ശീലിക്കുന്നു" },
+  { img:"images/1%20(19).jpg", mood:"പാതിരാത്രി വരെ DJ!" },
+  { img:"images/1%20(16).jpg", mood:"നിറഞ്ഞ സന്തോഷം!" },
+  { img:"images/1%20(20).jpg", mood:"റെഡി... ലെറ്റ്സ് ഗോ!" }
+];
+const photoFor = i => CARDS[i].img;
+/* -------------------- */
+
+const $ = s => document.querySelector(s);
+const N = CARDS.length;
+$("#names").textContent = CONFIG.groom + " & " + CONFIG.bride;
+$("#when").textContent = CONFIG.when;
+
+/* preload original images while boot screen runs */
+CARDS.forEach(({img}) => { const im = new Image(); im.src = img; });
+
+/* 1. fake loading, then flash */
+const lines = ["Loading bachelor life…","Deleting old selfies…","Hiding the evidence…","Almost married…"];
+let p = 0;
+const tick = setInterval(() => {
+  p = Math.min(100, p + 2 + Math.random()*5);
+  $("#bar i").style.width = p + "%";
+  $("#pct").textContent = Math.floor(p) + "%";
+  $("#bootTxt").textContent = lines[Math.min(3, Math.floor(p/26))];
+  if (p >= 100) { clearInterval(tick); setTimeout(start, 250); }
+}, 90);
+
+/* 2. the swipe deck: only the top 3 cards exist at a time */
+let i = 0;
+const rot = Array.from({length:N}, () => (Math.random()*8 - 4).toFixed(1) + "deg");
+
+function start(){
+  $("#flash").classList.add("go");
+  $("#boot").remove();
+  $("#game").hidden = false;
+  $("#muteBtn").style.display = "flex";
+  draw();
+}
+
+function draw(){
+  const deck = $("#deck");
+  deck.innerHTML = "";
+  $("#count").textContent = (i + 1) + " of " + N;
+  for (let k = 2; k >= 0; k--) {
+    const n = i + k;
+    if (n >= N) continue;
+    const c = document.createElement("div");
+    c.className = "card" + (k === 0 ? " top" : "");
+    c.style.setProperty("--k", k);
+    c.style.setProperty("--r", rot[n]);
+    c.innerHTML = '<img alt="" src="' + photoFor(n) + '"><b class="hand">' + CARDS[n].mood + '</b>';
+    deck.appendChild(c);
+    if (k === 0) drag(c);
+  }
+}
+
+function drag(c){
+  let x0 = null, dx = 0;
+  c.onpointerdown = e => { x0 = e.clientX; c.setPointerCapture(e.pointerId); c.style.transition = "none"; };
+  c.onpointermove = e => {
+    if (x0 === null) return;
+    dx = e.clientX - x0;
+    c.style.transform = "translateX(" + dx + "px) rotate(" + dx/14 + "deg)";
+  };
+  c.onpointerup = () => {
+    if (x0 === null) return;
+    x0 = null;
+    if (Math.abs(dx) > 70 || Math.abs(dx) < 6) fly(c, dx || (Math.random() < .5 ? -1 : 1));
+    else { c.style.transition = ""; c.style.transform = ""; }
+    dx = 0;
+  };
+}
+
+function fly(c, dir){
+  const s = dir < 0 ? -1 : 1;
+  c.onpointerdown = null;
+  c.classList.add("fly");
+  c.style.transition = "";
+  c.style.transform = "translate(" + s*130 + "vw,-8vh) rotate(" + s*35 + "deg)";
+  c.style.opacity = 0;
+  setTimeout(() => { i++; i < N ? draw() : finale(); }, 420);
+}
+
+/* 3. finale: flipbook of all faces, then the reveal and a contact sheet */
+function finale(){
+  $("#game").hidden = true;
+  $("#end").classList.add("show");
+  const film = $("#film");
+  let f = 0;
+  setInterval(() => { film.src = photoFor(f % N); f++; }, 140);
+  $("#sheet").innerHTML = Array.from({length:N}, (_, n) =>
+    '<img alt="" src="' + photoFor(n) + '">').join("");
+  window.scrollTo(0, 0);
+}
+
+/* 4. background audio from local music-video.mp4 */
+const bgm = $("#bgm");
+bgm.src = CONFIG.audio;
+bgm.volume = 0.7;
+let musicMuted = false;
+
+function updateMuteBtn(){
+  const btn = $("#muteBtn");
+  if (!btn) return;
+  btn.textContent = (!bgm.paused && !musicMuted) ? "🔊 Sound on" : "🔇 Tap for sound";
+}
+
+function startMusic(){
+  if (musicMuted || !bgm.paused) return;
+  bgm.muted = false;
+  bgm.play().then(updateMuteBtn).catch(() => {});
+}
+
+bgm.addEventListener("play", updateMuteBtn);
+bgm.addEventListener("pause", updateMuteBtn);
+
+$("#muteBtn").onclick = e => {
+  e.stopPropagation();
+  if (!bgm.paused && !musicMuted) {
+    musicMuted = true;
+    bgm.pause();
+  } else {
+    musicMuted = false;
+    bgm.muted = false;
+    bgm.play().then(updateMuteBtn).catch(() => {});
+  }
+};
+
+document.addEventListener("pointerdown", () => {
+  if (!$("#game").hidden && !musicMuted && bgm.paused) startMusic();
+}, { passive: true });
+</script>
+</body>
+</html>
